@@ -140,11 +140,17 @@ jobs:
           uv run alembic upgrade head
       - name: Run PostgreSQL pg_dump & isolated restore drill
         run: |
-          if ! command -v pg_dump >/dev/null 2>&1; then
-            sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
-          fi
-          sh scripts/pg-backup.sh
-          sh scripts/pg-restore-drill.sh
+          docker run --rm --network host \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            -e PGHOST=127.0.0.1 \
+            -e PGPORT=5432 \
+            -e PGUSER="$PGUSER" \
+            -e PGPASSWORD="$PGPASSWORD" \
+            -e PGDATABASE="$PGDATABASE" \
+            -e BACKUP_DIR=/workspace/backups \
+            postgres:16-alpine \
+            sh -c 'sh scripts/pg-backup.sh && sh scripts/pg-restore-drill.sh'
       - name: Build Next.js for E2E
         run: npm run build
       - name: Start servers, check /metrics, and run Playwright E2E tests
